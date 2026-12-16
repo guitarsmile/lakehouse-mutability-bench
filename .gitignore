@@ -1,0 +1,12 @@
+.env
+AGENTS.md
+results/
+data/
+editorial_assets/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+*.tar.gz
+*.tar.gz.sha256
+.DS_Store

@@ -1,0 +1,193 @@
+networks:
+  compute-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.10.0/24
+  storage-net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.20.0/24
+
+services:
+  # Orçamento total de RAM dentro da VM de 16 GiB (15 GiB úteis):
+  # rustfs (1.5 GiB) + s3-proxy (0.25 GiB) + postgres (1.5 GiB) + compute ativo (6.0 GiB) = 9.25 GiB.
+  # Isolamento de vCPUs: compute em cores 0-5; storage/proxy/catalog em cores 6-7.
+  rustfs:
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    container_name: bench-rustfs
+    restart: unless-stopped
+    user: "1000:1000"
+    cpuset: "6"
+    mem_limit: 1536m
+    pids_limit: 512
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - storage-net
+    command: ["/data"]
+    environment:
+      TZ: America/Sao_Paulo
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Defina S3_ACCESS_KEY em .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Defina S3_SECRET_KEY em .env}
+    volumes:
+      - ./data/rustfs:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  s3-proxy:
+    image: lakehouse-bench-proxy:1.27.5
+    build:
+      context: .
+      dockerfile: docker/proxy.Dockerfile
+    container_name: bench-s3-proxy
+    restart: unless-stopped
+    cpuset: "7"
+    mem_limit: 256m
+    pids_limit: 256
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    cap_add:
+      - NET_ADMIN
+    networks:
+      - compute-net
+      - storage-net
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    environment:
+      TZ: America/Sao_Paulo
+      STORAGE_SUBNET_PREFIX: "172.29.20."
+    volumes:
+      - ./results/proxy-logs:/var/log/s3-proxy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/proxy-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+  postgres:
+    image: lakehouse-bench-postgres:17.12
+    build:
+      context: .
+      dockerfile: docker/postgres.Dockerfile
+    container_name: bench-postgres
+    restart: unless-stopped
+    cpuset: "6-7"
+    mem_limit: 1536m
+    pids_limit: 256
+    cap_add:
+      - NET_ADMIN
+    networks:
+      - compute-net
+    environment:
+      TZ: America/Sao_Paulo
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER em .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em .env}
+      POSTGRES_DB: ${POSTGRES_DB:-ducklake_catalog}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-ducklake_catalog}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  spark:
+    image: lakehouse-bench-spark:4.0.5
+    build:
+      context: .
+      dockerfile: docker/spark.Dockerfile
+    container_name: bench-spark
+    restart: unless-stopped
+    user: "1000:1000"
+    cpuset: "0-5"
+    mem_limit: 6144m
+    pids_limit: 1024
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - compute-net
+    depends_on:
+      s3-proxy:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: America/Sao_Paulo
+      HOME: /tmp
+      PYTHONPATH: /workspace
+      S3_ENDPOINT: http://s3-proxy:9000
+      S3_BUCKET: lakehouse-bench
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Defina S3_ACCESS_KEY em .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Defina S3_SECRET_ACCESS_KEY em .env}
+      AWS_DEFAULT_REGION: us-east-1
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER em .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em .env}
+      PROXY_LOG_PATH: /proxy-logs/access.jsonl
+    volumes:
+      - .:/workspace
+      - ./results:/results
+      - ./results/proxy-logs:/proxy-logs:ro
+    command: ["sleep", "infinity"]
+
+  duckdb:
+    image: lakehouse-bench-duckdb:2.0.1
+    build:
+      context: .
+      dockerfile: docker/duckdb.Dockerfile
+    container_name: bench-duckdb
+    restart: unless-stopped
+    user: "1000:1000"
+    cpuset: "0-5"
+    mem_limit: 6144m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - compute-net
+    depends_on:
+      s3-proxy:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: America/Sao_Paulo
+      HOME: /home/bench
+      PYTHONPATH: /workspace
+      S3_ENDPOINT: http://s3-proxy:9000
+      S3_BUCKET: lakehouse-bench
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Defina S3_ACCESS_KEY em .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Defina S3_SECRET_ACCESS_KEY em .env}
+      AWS_DEFAULT_REGION: us-east-1
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER em .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em .env}
+      POSTGRES_DB: ${POSTGRES_DB:-ducklake_catalog}
+      PROXY_LOG_PATH: /proxy-logs/access.jsonl
+    volumes:
+      - .:/workspace
+      - ./results:/results
+      - ./results/proxy-logs:/proxy-logs:ro
+    command: ["sleep", "infinity"]
