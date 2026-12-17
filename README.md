@@ -3,8 +3,8 @@
 Reproducible empirical benchmark investigating how **spatial mutation locality (at a fixed churn rate `p`)** and **cloud object-storage latency (`25 ms` S3 RTT)** govern write amplification, read degradation, connector overhead, and catalog WAL across modern 2026 Lakehouse table formats.
 
 - **Published Technical Article:**
-  - English: [The Physics of Lakehouse Mutability: Why Spatial Locality and 25 ms of Cloud Latency Flip Delta Lake, Apache Iceberg v3, and DuckLake](https://danielafonso.dev/en/posts/lakehouse-mutability-locality-cloud-latency/)
-  - Português (PT-BR): [A Física da Mutabilidade em Lakehouses](https://danielafonso.dev/posts/mutabilidade-lakehouse-localidade-latencia-nuvem/)
+  - English: [The cost of updates in Delta Lake, Iceberg and DuckLake](https://danielafonso.dev/en/posts/lakehouse-mutability-locality-cloud-latency/)
+  - Português (PT-BR): [O custo de atualizar dados em Delta Lake, Iceberg e DuckLake](https://danielafonso.dev/posts/mutabilidade-lakehouse-localidade-latencia-nuvem/)
 
 ---
 

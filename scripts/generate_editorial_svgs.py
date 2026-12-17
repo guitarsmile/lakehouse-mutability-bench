@@ -1460,8 +1460,8 @@ def build_og_svg(data: dict[str, Any], lang: str) -> str:
 
     if lang == "en":
         pill = "danielafonso.dev · Lakehouse Architecture Benchmark"
-        h1 = "The Physics of"
-        h2 = "Lakehouse Mutability"
+        h1 = "The cost of updates in"
+        h2 = "Delta Lake, Iceberg and DuckLake"
         sub = "Spatial Locality · 25 ms S3 RTT · Delta 4.4 vs. Iceberg v3 vs. DuckLake 1.1"
         k1_v, k1_l = fmt_x(ratio, 2, lang), "less CoW at p = 0.2%"
         k2_v, k2_l = fmt_x(dv_jump, 2, lang), "Delta DV at 25 ms RTT"
@@ -1470,8 +1470,8 @@ def build_og_svg(data: dict[str, Any], lang: str) -> str:
         footer = "Daniel Taborda Afonso · Spark 4.0.5 · DuckDB 2.0.1 · PostgreSQL 17.12 · 4.07M Audited HTTP Logs"
     else:
         pill = "danielafonso.dev · Benchmark de Arquitetura Lakehouse"
-        h1 = "A Física da"
-        h2 = "Mutabilidade em Lakehouses"
+        h1 = "O custo de atualizar dados em"
+        h2 = "Delta Lake, Iceberg e DuckLake"
         sub = "Localidade Espacial · 25 ms S3 RTT · Delta 4.4 vs. Iceberg v3 vs. DuckLake 1.1"
         k1_v, k1_l = fmt_x(ratio, 2, lang), "menos CoW em p = 0,2%"
         k2_v, k2_l = fmt_x(dv_jump, 2, lang), "Delta DV sob 25 ms RTT"
@@ -1499,8 +1499,8 @@ def build_og_svg(data: dict[str, Any], lang: str) -> str:
   <rect x="64" y="66" width="528" height="36" rx="18" fill="rgba(52,211,153,0.10)" stroke="rgba(52,211,153,0.40)" stroke-width="1.2"/>
   <text x="86" y="89" fill="{GREEN}" font-family="{FONT_MONO}" font-size="13.8" font-weight="600">{esc(pill)}</text>
 
-  <text x="64" y="176" fill="#f8fafc" font-family="{FONT_SANS}" font-size="52" font-weight="800" letter-spacing="-1.2">{esc(h1)}</text>
-  <text x="64" y="238" fill="{CYAN}" font-family="{FONT_SANS}" font-size="{44 if lang == 'pt' else 52}" font-weight="800" letter-spacing="-1.2">{esc(h2)}</text>
+  <text x="64" y="176" fill="#f8fafc" font-family="{FONT_SANS}" font-size="{40 if lang == 'pt' else 48}" font-weight="800" letter-spacing="-1.2">{esc(h1)}</text>
+  <text x="64" y="238" fill="{CYAN}" font-family="{FONT_SANS}" font-size="{40 if lang == 'pt' else 38}" font-weight="800" letter-spacing="-1.2">{esc(h2)}</text>
   <text x="64" y="282" fill="{TXT_SOFT}" font-family="{FONT_SANS}" font-size="16.2">{esc(sub)}</text>
 """]
 
